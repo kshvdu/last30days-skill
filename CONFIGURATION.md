@@ -136,6 +136,7 @@ python3 skills/last30days/scripts/last30days.py "MCP servers" \
 |---|---|---|---|
 | Local corpus | `--corpus <dir>` or `LAST30DAYS_CORPUS_DIRS` | private `.md`/`.txt`; `.pdf` when `pdftotext` is on PATH | yes (offline) |
 | Reddit (public) | none (default free keyless path). With `SCRAPECREATORS_API_KEY`: empty-only search backup by default; `LAST30DAYS_REDDIT_SC_MIN_ITEMS=<N>` backfills thin free runs; `LAST30DAYS_REDDIT_BACKEND=scrapecreators` pins SC primary with free fallback | always on; SC knobs require `SCRAPECREATORS_API_KEY` | yes |
+| Reddit comments (keyless) | `scrapling` CLI on PATH adds a browser fallback for the shreddit comment scrape (install manually, not part of first-run setup: `uv tool install 'scrapling[all]' && scrapling install`). When the keyless HTTP path is 403'd, a stealthy-fetch renders the same `/svc/shreddit/comments` page in a real browser and feeds the existing parser; no-ops silently when `scrapling` is absent | free path always on; browser fallback only if `scrapling` on PATH | yes (free, keyless; local browser, no proxy) |
 | Hacker News | none | always on | yes |
 | Polymarket | none | always on | yes |
 | StockTwits | none | auto-on for ticker/crypto topics only (gated by symbol detection); never registered for non-financial topics | yes (public API, ~200 req/hr per IP) |
@@ -332,6 +333,28 @@ read directly by the engine process.
 Write `LAST30DAYS_KEYCHAIN_ALIASES` as a single-line JSON value in `.env`.
 Multiline JSON formatting is not supported because `.env` files are parsed
 line-by-line.
+
+#### Disabling the Keychain source
+
+Set `LAST30DAYS_SKIP_KEYCHAIN=1` to switch the Keychain source off entirely,
+making the loader a no-op on macOS as well:
+
+```bash
+LAST30DAYS_SKIP_KEYCHAIN=1 uv run pytest
+```
+
+This exists mainly for tests and reproductions that assert on
+"no credentials configured" behaviour. Clearing `os.environ` and pointing
+`LAST30DAYS_CONFIG_DIR` at nothing is not sufficient on a machine with items
+stored under `last30days-<KEY>`: Keychain is a third, independent source, so a
+stored key can quietly satisfy a lookup the test expected to fail — and the
+test then fails on a contributor's Mac while passing in Linux CI, where the
+loader already no-ops.
+
+Unlike `LAST30DAYS_KEYCHAIN_ALIASES`, this switch is read from the process
+environment only and never from a `.env` file. It gates a credential source
+consulted *while* the config is being assembled, so a file-sourced value would
+be read too late to take effect.
 
 ### Bluesky app-password format and search host
 
